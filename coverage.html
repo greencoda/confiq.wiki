@@ -1,0 +1,1643 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>confiq: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/greencoda/confiq/commonDecoders.go (100.0%)</option>
+				
+				<option value="file1">github.com/greencoda/confiq/configSet.go (100.0%)</option>
+				
+				<option value="file2">github.com/greencoda/confiq/decode.go (100.0%)</option>
+				
+				<option value="file3">github.com/greencoda/confiq/loader.go (100.0%)</option>
+				
+				<option value="file4">github.com/greencoda/confiq/loaders/env/env.go (100.0%)</option>
+				
+				<option value="file5">github.com/greencoda/confiq/loaders/json/json.go (100.0%)</option>
+				
+				<option value="file6">github.com/greencoda/confiq/loaders/toml/toml.go (100.0%)</option>
+				
+				<option value="file7">github.com/greencoda/confiq/loaders/yaml/yaml.go (100.0%)</option>
+				
+				<option value="file8">github.com/greencoda/confiq/options.go (100.0%)</option>
+				
+				<option value="file9">github.com/greencoda/confiq/primitiveDecoders.go (100.0%)</option>
+				
+				<option value="file10">github.com/greencoda/confiq/segment.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package confiq
+
+import (
+        "encoding/json"
+        "errors"
+        "fmt"
+        "net"
+        "net/url"
+        "reflect"
+        "time"
+)
+
+var (
+        errIPCannotBeNil             = errors.New("IP address cannot be nil")
+        errCannotParseIP             = errors.New("cannot parse IP address")
+        errURLCannotBeNil            = errors.New("URL cannot be nil")
+        errCannotParseURL            = errors.New("cannot parse URL")
+        errDurationCannotBeNil       = errors.New("duration cannot be nil")
+        errCannotParseDuration       = errors.New("cannot parse duration")
+        errTimeCannotBeNil           = errors.New("time cannot be nil")
+        errCannotParseTime           = errors.New("cannot parse time")
+        errCannotParseNonStringTime  = errors.New("cannot parse time from non-string type")
+        errJSONRawMessageCannotBeNil = errors.New("JSON raw message cannot be nil")
+        errCannotParseJSONRawMessage = errors.New("cannot marshal source value to JSON")
+)
+
+type typeDefinition struct {
+        kind     reflect.Kind
+        pkgPath  string
+        typeName string
+}
+
+var commonDecoders = map[typeDefinition]decoderFunc{
+        {reflect.Int64, "time", "Duration"}:            decodeDuration,
+        {reflect.Slice, "net", "IP"}:                   decodeIP,
+        {reflect.Slice, "encoding/json", "RawMessage"}: decodeJSONRawMessage,
+        {reflect.Struct, "time", "Time"}:               decodeTime,
+        {reflect.Struct, "net/url", "URL"}:             decodeURL,
+}
+
+func getCommonDecoder(targetValType reflect.Type) decoderFunc <span class="cov8" title="1">{
+        if targetValType.Kind() == reflect.Ptr </span><span class="cov8" title="1">{
+                targetValType = targetValType.Elem()
+        }</span>
+
+        <span class="cov8" title="1">if decoder, decoderFound := commonDecoders[typeDefinition{targetValType.Kind(), targetValType.PkgPath(), targetValType.Name()}]; decoderFound </span><span class="cov8" title="1">{
+                return decoder
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func decodeDuration(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        if sourceValue == nil </span><span class="cov8" title="1">{
+                return errDurationCannotBeNil
+        }</span>
+
+        <span class="cov8" title="1">parsedDuration, err := time.ParseDuration(castToString(sourceValue))
+        if err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("%w: %w", errCannotParseDuration, err)
+        }</span>
+
+        <span class="cov8" title="1">targetValue.SetInt(int64(parsedDuration))
+
+        return nil</span>
+}
+
+func decodeIP(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        if sourceValue == nil </span><span class="cov8" title="1">{
+                return errIPCannotBeNil
+        }</span>
+
+        <span class="cov8" title="1">parsedIP := net.ParseIP(castToString(sourceValue))
+        if parsedIP == nil </span><span class="cov8" title="1">{
+                return errCannotParseIP
+        }</span>
+
+        <span class="cov8" title="1">targetValue.Set(reflect.ValueOf(parsedIP))
+
+        return nil</span>
+}
+
+func decodeJSONRawMessage(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        if sourceValue == nil </span><span class="cov8" title="1">{
+                return errJSONRawMessageCannotBeNil
+        }</span>
+
+        <span class="cov8" title="1">marshaledSourceValue, err := json.Marshal(sourceValue)
+        if err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("%w: %w", errCannotParseJSONRawMessage, err)
+        }</span>
+
+        <span class="cov8" title="1">targetValue.Set(reflect.ValueOf(marshaledSourceValue))
+
+        return nil</span>
+}
+
+func decodeTime(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        if sourceValue == nil </span><span class="cov8" title="1">{
+                return errTimeCannotBeNil
+        }</span>
+
+        <span class="cov8" title="1">if timeValue, isTimeValue := sourceValue.(time.Time); isTimeValue </span><span class="cov8" title="1">{
+                targetValue.Set(reflect.ValueOf(timeValue))
+
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">stringValue, isStringValue := sourceValue.(string)
+        if !isStringValue </span><span class="cov8" title="1">{
+                return fmt.Errorf("%w: %T", errCannotParseNonStringTime, sourceValue)
+        }</span>
+
+        <span class="cov8" title="1">parsedTime, err := time.Parse(time.RFC3339, stringValue)
+        if err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("%w: %w", errCannotParseTime, err)
+        }</span>
+
+        <span class="cov8" title="1">targetValue.Set(reflect.ValueOf(parsedTime))
+
+        return nil</span>
+}
+
+func decodeURL(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        if sourceValue == nil </span><span class="cov8" title="1">{
+                return errURLCannotBeNil
+        }</span>
+
+        <span class="cov8" title="1">parsedURL, err := url.Parse(castToString(sourceValue))
+        if err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("%w: %w", errCannotParseURL, err)
+        }</span>
+
+        <span class="cov8" title="1">targetValue.Set(reflect.ValueOf(*parsedURL))
+
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">// Package confiq is a Go package for populating structs from structured data formats such JSON, TOML, YAML or Env.
+package confiq
+
+import (
+        "errors"
+        "fmt"
+        "reflect"
+)
+
+const defaultTag = "cfg"
+
+var (
+        errCannotGetKeyFromNonMap     = errors.New("cannot get key from non-map type")
+        errKeyNotFound                = errors.New("key not found")
+        errCannotGetIndexFromNonSlice = errors.New("cannot get index from non-slice type")
+        errIndexOutOfBounds           = errors.New("index out of bounds")
+)
+
+type decoder struct {
+        tag string
+}
+
+type decodeSettings struct {
+        strict bool
+        prefix string
+}
+
+// ConfigSet is a configuration set that can be used to load and decode configuration values into a struct.
+type ConfigSet struct {
+        value   *any
+        decoder *decoder
+}
+
+// New creates a new ConfigSet with the given options.
+func New(options ...configSetOption) *ConfigSet <span class="cov8" title="1">{
+        var (
+                value     any
+                configSet = &amp;ConfigSet{
+                        value:   &amp;value,
+                        decoder: &amp;decoder{tag: defaultTag},
+                }
+        )
+
+        for _, option := range options </span><span class="cov8" title="1">{
+                option(configSet)
+        }</span>
+
+        <span class="cov8" title="1">return configSet</span>
+}
+
+// Get returns the configuration value at the given path as an interface.
+func (c *ConfigSet) Get(path string) (any, error) <span class="cov8" title="1">{
+        return c.getByPath(path)
+}</span>
+
+func (c *ConfigSet) getByPath(path string) (any, error) <span class="cov8" title="1">{
+        currentValue := *c.value
+
+        for path != "" </span><span class="cov8" title="1">{
+                var currentSegment segment
+
+                currentSegment, path = getNextSegment(path)
+
+                switch v := currentSegment.(type) </span>{
+                case keySegment:<span class="cov8" title="1">
+                        segmentValue, err := getMapValue(currentValue, v.asString())
+                        if err != nil </span><span class="cov8" title="1">{
+                                return nil, err
+                        }</span>
+
+                        <span class="cov8" title="1">currentValue = segmentValue</span>
+                case indexSegment:<span class="cov8" title="1">
+                        segmentValue, err := getSliceValue(currentValue, v.asInt())
+                        if err != nil </span><span class="cov8" title="1">{
+                                return nil, err
+                        }</span>
+
+                        <span class="cov8" title="1">currentValue = segmentValue</span>
+                }
+        }
+
+        <span class="cov8" title="1">return currentValue, nil</span>
+}
+
+func getMapValue(originMap any, key string) (any, error) <span class="cov8" title="1">{
+        v := reflect.ValueOf(originMap)
+        if v.Kind() != reflect.Map </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: %s(%T)", errCannotGetKeyFromNonMap, key, originMap)
+        }</span>
+
+        <span class="cov8" title="1">value := v.MapIndex(reflect.ValueOf(key))
+        if !value.IsValid() </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: %s", errKeyNotFound, key)
+        }</span>
+
+        <span class="cov8" title="1">return value.Interface(), nil</span>
+}
+
+func getSliceValue(originSlice any, index int) (any, error) <span class="cov8" title="1">{
+        v := reflect.ValueOf(originSlice)
+        if v.Kind() != reflect.Slice </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: %d(%T)", errCannotGetIndexFromNonSlice, index, originSlice)
+        }</span>
+
+        <span class="cov8" title="1">if v.Len() &lt;= index || index &lt; 0 </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: %d", errIndexOutOfBounds, index)
+        }</span>
+
+        <span class="cov8" title="1">return v.Index(index).Interface(), nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package confiq
+
+import (
+        "encoding"
+        "errors"
+        "fmt"
+        "reflect"
+        "strings"
+)
+
+const sliceSplitChar = ";"
+
+// Collection of decode errors.
+var (
+        ErrInvalidTarget        = errors.New("target must be non-nil pointer to a slice, map or struct that has at least one exported field with a the configured tag")
+        ErrNoTargetFieldsAreSet = errors.New("none of the target fields were set from config values")
+)
+
+var (
+        errCannotDecodeCustomTypeField       = errors.New("cannot decode field with custom decoder")
+        errCannotDecodeNonRequiredField      = errors.New("cannot decode non-strict field")
+        errCannotDecodeNonSliceValueToTarget = errors.New("cannot decode non-slice value to target")
+        errCannotUnmarshalPrimitive          = errors.New("cannot unmarshal primitive as text")
+        errCannotHaveDefaultForRequiredField = errors.New("cannot have default value for required field")
+        errUnsupportedPrimitiveKind          = errors.New("unsupported primitive kind")
+)
+
+type (
+        decoderFunc      func(targetField reflect.Value, value any) error
+        fieldDecoderFunc func(targetField reflect.Value, value any, strict bool) (int, error)
+)
+
+type fieldOptions struct {
+        path         string
+        strict       bool
+        required     bool
+        defaultValue *string
+}
+
+type Decoder interface {
+        Decode(value any) error
+}
+
+// Decode decodes the configuration values into the target struct.
+func (c *ConfigSet) Decode(target interface{}, options ...decodeOption) error <span class="cov8" title="1">{
+        return c.decode(target, options)
+}</span>
+
+func (c *ConfigSet) decode(target interface{}, options []decodeOption) error <span class="cov8" title="1">{
+        decodeSettings := &amp;decodeSettings{
+                strict: false,
+                prefix: "",
+        }
+
+        for _, option := range options </span><span class="cov8" title="1">{
+                option(decodeSettings)
+        }</span>
+
+        <span class="cov8" title="1">targetValue := reflect.ValueOf(target)
+        if targetValue.Kind() != reflect.Ptr || targetValue.IsNil() </span><span class="cov8" title="1">{
+                return ErrInvalidTarget
+        }</span>
+
+        <span class="cov8" title="1">targetValue = targetValue.Elem()
+
+        decodedFieldCount, err := c.decodeField(targetValue, fieldOptions{
+                path:         decodeSettings.prefix,
+                strict:       decodeSettings.strict,
+                required:     false,
+                defaultValue: nil,
+        })
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span> else<span class="cov8" title="1"> if decodedFieldCount == 0 </span><span class="cov8" title="1">{
+                return ErrNoTargetFieldsAreSet
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (c *ConfigSet) getFieldConfigValue(fieldOpts fieldOptions) (any, error) <span class="cov8" title="1">{
+        if fieldOpts.required &amp;&amp; fieldOpts.defaultValue != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%w: %s", errCannotHaveDefaultForRequiredField, fieldOpts.path)
+        }</span>
+
+        <span class="cov8" title="1">configValue, err := c.getByPath(fieldOpts.path)
+        if err != nil </span><span class="cov8" title="1">{
+                if fieldOpts.required </span><span class="cov8" title="1">{
+                        return nil, fmt.Errorf("field is required: %w", err)
+                }</span>
+
+                <span class="cov8" title="1">if fieldOpts.defaultValue != nil </span><span class="cov8" title="1">{
+                        return *fieldOpts.defaultValue, nil
+                }</span>
+
+                <span class="cov8" title="1">return nil, errCannotDecodeNonRequiredField</span>
+        }
+
+        <span class="cov8" title="1">return configValue, nil</span>
+}
+
+func (c *ConfigSet) decodeField(targetValue reflect.Value, fieldOpts fieldOptions) (int, error) <span class="cov8" title="1">{
+        fieldConfigValue, err := c.getFieldConfigValue(fieldOpts)
+        if err != nil </span><span class="cov8" title="1">{
+                if !errors.Is(err, errCannotDecodeNonRequiredField) </span><span class="cov8" title="1">{
+                        return 0, err
+                }</span>
+        }
+
+        <span class="cov8" title="1">var (
+                decodedFields int
+                decodeErr     error
+                fieldDecoder  fieldDecoderFunc
+        )
+
+        if commonDecoder := getCommonDecoder(targetValue.Type()); commonDecoder != nil </span><span class="cov8" title="1">{
+                return c.decodeCommon(commonDecoder, targetValue, fieldConfigValue, fieldOpts.strict)
+        }</span>
+
+        <span class="cov8" title="1">if targetValue.Kind() == reflect.Ptr </span><span class="cov8" title="1">{
+                if fieldConfigValue == nil </span><span class="cov8" title="1">{
+                        return 0, nil
+                }</span>
+
+                <span class="cov8" title="1">dereferencedTargetValue := reflect.New(targetValue.Type().Elem()).Elem()
+
+                decodedFields, err := c.decodeField(dereferencedTargetValue, fieldOpts)
+                if err != nil </span><span class="cov8" title="1">{
+                        if fieldOpts.strict </span><span class="cov8" title="1">{
+                                return 0, fmt.Errorf("error decoding pointer value: %w", err)
+                        }</span>
+
+                        <span class="cov8" title="1">return 0, nil</span>
+                }
+
+                <span class="cov8" title="1">targetValue.Set(dereferencedTargetValue.Addr())
+
+                return decodedFields, nil</span>
+        }
+
+        // check if targetValue implements Decoder interface
+        <span class="cov8" title="1">if decoder, ok := targetValue.Addr().Interface().(Decoder); ok </span><span class="cov8" title="1">{
+                if err := decoder.Decode(fieldConfigValue); err != nil </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("%w: %w", errCannotDecodeCustomTypeField, err)
+                }</span>
+
+                <span class="cov8" title="1">return 1, nil</span>
+        }
+
+        <span class="cov8" title="1">switch targetValue.Kind() </span>{
+        case reflect.Map:<span class="cov8" title="1">
+                fieldDecoder = c.decodeMap</span>
+        case reflect.Slice:<span class="cov8" title="1">
+                fieldDecoder = c.decodeSlice</span>
+        case reflect.Struct:<span class="cov8" title="1">
+                fieldDecoder = c.decodeStruct</span>
+        default:<span class="cov8" title="1">
+                fieldDecoder = c.decodePrimitiveType</span>
+        }
+
+        <span class="cov8" title="1">decodedFields, decodeErr = fieldDecoder(targetValue, fieldConfigValue, fieldOpts.strict)
+        if decodeErr != nil </span><span class="cov8" title="1">{
+                return 0, decodeErr
+        }</span>
+
+        <span class="cov8" title="1">return decodedFields, nil</span>
+}
+
+func (c *ConfigSet) decodeCommon(commonDecoder decoderFunc, targetValue reflect.Value, fieldConfigValue any, strict bool) (int, error) <span class="cov8" title="1">{
+        for targetValue.Kind() == reflect.Ptr </span><span class="cov8" title="1">{
+                if fieldConfigValue == nil </span><span class="cov8" title="1">{
+                        return 0, nil
+                }</span>
+
+                <span class="cov8" title="1">if targetValue.IsNil() </span><span class="cov8" title="1">{
+                        targetValue.Set(reflect.New(targetValue.Type().Elem()))
+                }</span>
+
+                <span class="cov8" title="1">targetValue = targetValue.Elem()</span>
+        }
+
+        <span class="cov8" title="1">if err := commonDecoder(targetValue, fieldConfigValue); err != nil </span><span class="cov8" title="1">{
+                if strict </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("error decoding field value: %w", err)
+                }</span>
+
+                <span class="cov8" title="1">return 0, nil</span>
+        }
+
+        <span class="cov8" title="1">return 1, nil</span>
+}
+
+func (c *ConfigSet) decodeMap(targetMapValue reflect.Value, configValue any, strict bool) (int, error) <span class="cov8" title="1">{
+        var (
+                configMapValue     = reflect.ValueOf(configValue)
+                targetMapValueType = targetMapValue.Type()
+                targetKeyType      = targetMapValueType.Key()
+                targetValueType    = targetMapValueType.Elem()
+                setFieldCount      = 0
+        )
+
+        // setup empty map
+        targetMapValue.Set(reflect.MakeMap(targetMapValueType))
+
+        for _, key := range configMapValue.MapKeys() </span><span class="cov8" title="1">{
+                var (
+                        k = reflect.New(targetKeyType).Elem()
+                        v = reflect.New(targetValueType).Elem()
+                )
+
+                // decode map key
+                _, err := c.decodePrimitiveType(k, key.Interface(), strict)
+                if err != nil </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("error decoding map key: %w", err)
+                }</span>
+
+                // decode map value
+                <span class="cov8" title="1">decodedFieldCount, err := c.subValue(configValue).
+                        decodeField(v, fieldOptions{
+                                path:         keySegment(key.String()).String(),
+                                strict:       strict,
+                                required:     false,
+                                defaultValue: nil,
+                        })
+                if err != nil </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("error decoding map value: %w", err)
+                }</span>
+
+                <span class="cov8" title="1">targetMapValue.SetMapIndex(k, v)
+
+                setFieldCount += decodedFieldCount</span>
+        }
+
+        <span class="cov8" title="1">return setFieldCount, nil</span>
+}
+
+func (c *ConfigSet) decodeStruct(targetStructValue reflect.Value, configValue any, strict bool) (int, error) <span class="cov8" title="1">{
+        var (
+                targetStructType = targetStructValue.Type()
+                setFieldCount    = 0
+        )
+
+        for i := range targetStructValue.NumField() </span><span class="cov8" title="1">{
+                // get the struct field's tag and options
+                targetStructFieldOpts := c.readTag(targetStructType.Field(i), c.decoder.tag)
+
+                // get the struct field's reflection value
+                targetStructFieldValue := targetStructValue.Field(i)
+
+                // check if the field is exported
+                if !targetStructFieldValue.CanSet() || !targetStructFieldValue.Addr().CanInterface() </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+
+                // set the field's strictness
+                <span class="cov8" title="1">targetStructFieldOpts.strict = strict || targetStructFieldOpts.strict
+
+                // decode the field
+                decodedFieldCount, err := c.subValue(configValue).
+                        decodeField(targetStructFieldValue, targetStructFieldOpts)
+                if err != nil </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("error decoding struct field value: %w", err)
+                }</span>
+
+                <span class="cov8" title="1">setFieldCount += decodedFieldCount</span>
+        }
+
+        <span class="cov8" title="1">return setFieldCount, nil</span>
+}
+
+func (c *ConfigSet) decodeSlice(targetSliceValue reflect.Value, configValue any, strict bool) (int, error) <span class="cov8" title="1">{
+        var (
+                configSliceValue     = reflect.ValueOf(configValue)
+                configSliceValueKind = configSliceValue.Kind()
+                setFieldCount        = 0
+        )
+
+        if configSliceValueKind != reflect.Slice </span><span class="cov8" title="1">{
+                if configSliceValueKind != reflect.String </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("%w: %v", errCannotDecodeNonSliceValueToTarget, configSliceValueKind)
+                }</span>
+
+                <span class="cov8" title="1">return c.decodeSlice(targetSliceValue, strings.Split(configSliceValue.String(), sliceSplitChar), strict)</span>
+        }
+
+        <span class="cov8" title="1">configSliceValueLength := configSliceValue.Len()
+
+        // Set slice to the same length as the config slice
+        targetSliceValue.Set(reflect.MakeSlice(targetSliceValue.Type(), configSliceValueLength, configSliceValueLength))
+
+        // Decode each element based on its type
+        for i := range configSliceValueLength </span><span class="cov8" title="1">{
+                decodedFieldCount, err := c.subValue(configValue).
+                        decodeField(targetSliceValue.Index(i), fieldOptions{
+                                path:         indexSegment(i).String(),
+                                strict:       strict,
+                                required:     false,
+                                defaultValue: nil,
+                        })
+                if err != nil </span><span class="cov8" title="1">{
+                        return setFieldCount, fmt.Errorf("error decoding slice element value: %w", err)
+                }</span>
+
+                <span class="cov8" title="1">setFieldCount += decodedFieldCount</span>
+        }
+
+        <span class="cov8" title="1">return setFieldCount, nil</span>
+}
+
+func (c *ConfigSet) decodePrimitiveType(primitiveValue reflect.Value, configValue any, strict bool) (int, error) <span class="cov8" title="1">{
+        primitiveInterface := primitiveValue.Addr().Interface()
+
+        // check if primitive implements encoding.TextUnmarshaler interface
+        if unmarshaler, ok := primitiveInterface.(encoding.TextUnmarshaler); ok </span><span class="cov8" title="1">{
+                if err := unmarshaler.UnmarshalText(castToBytes(configValue)); err != nil </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("%w: %w", errCannotUnmarshalPrimitive, err)
+                }</span>
+
+                <span class="cov8" title="1">primitiveValue.Set(reflect.ValueOf(primitiveInterface).Elem())
+
+                return 1, nil</span>
+        }
+
+        // select the appropriate decoder function based on the primitive's kind
+        <span class="cov8" title="1">var (
+                primitiveDecoderFunc decoderFunc
+                primitiveValueKind   = primitiveValue.Kind()
+        )
+
+        switch primitiveValueKind </span>{
+        case reflect.Bool:<span class="cov8" title="1">
+                primitiveDecoderFunc = decodeBool</span>
+        case reflect.String:<span class="cov8" title="1">
+                primitiveDecoderFunc = decodeString</span>
+        case reflect.Float32, reflect.Float64:<span class="cov8" title="1">
+                primitiveDecoderFunc = decodeFloat</span>
+        case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:<span class="cov8" title="1">
+                primitiveDecoderFunc = decodeInt</span>
+        case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:<span class="cov8" title="1">
+                primitiveDecoderFunc = decodeUint</span>
+        default:<span class="cov8" title="1">
+                return 0, fmt.Errorf("%w: %v", errUnsupportedPrimitiveKind, primitiveValueKind)</span>
+        }
+
+        <span class="cov8" title="1">if err := primitiveDecoderFunc(primitiveValue, configValue); err != nil </span><span class="cov8" title="1">{
+                if strict </span><span class="cov8" title="1">{
+                        return 0, fmt.Errorf("error decoding primitive value: %w", err)
+                }</span>
+
+                <span class="cov8" title="1">return 0, nil</span>
+        }
+
+        <span class="cov8" title="1">return 1, nil</span>
+}
+
+func (c *ConfigSet) readTag(field reflect.StructField, tag string) fieldOptions <span class="cov8" title="1">{
+        fieldOpts := fieldOptions{
+                path:         "",
+                strict:       false,
+                required:     false,
+                defaultValue: nil,
+        }
+
+        tagValue := field.Tag.Get(tag)
+        if tagValue == "" </span><span class="cov8" title="1">{
+                return fieldOpts
+        }</span>
+
+        <span class="cov8" title="1">tagParts := strings.Split(tagValue, ",")
+
+        fieldOpts.path = tagParts[0]
+
+        // read the remaining tag parts
+        for _, part := range tagParts[1:] </span><span class="cov8" title="1">{
+                if part == "strict" </span><span class="cov8" title="1">{
+                        fieldOpts.strict = true
+
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">if part == "required" </span><span class="cov8" title="1">{
+                        fieldOpts.required = true
+
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">if strings.HasPrefix(part, "default=") </span><span class="cov8" title="1">{
+                        devaultValue := part[8:]
+                        fieldOpts.defaultValue = &amp;devaultValue
+
+                        continue</span>
+                }
+        }
+
+        <span class="cov8" title="1">return fieldOpts</span>
+}
+
+func (c *ConfigSet) subValue(value any) *ConfigSet <span class="cov8" title="1">{
+        return &amp;ConfigSet{
+                value:   &amp;value,
+                decoder: c.decoder,
+        }
+}</span>
+
+func castToBytes(value any) []byte <span class="cov8" title="1">{
+        if value == nil </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">return []byte(castToString(value))</span>
+}
+
+func castToString(value any) string <span class="cov8" title="1">{
+        if value == nil </span><span class="cov8" title="1">{
+                return ""
+        }</span>
+
+        <span class="cov8" title="1">if stringValue, ok := value.(string); ok </span><span class="cov8" title="1">{
+                return stringValue
+        }</span>
+
+        <span class="cov8" title="1">return fmt.Sprintf("%v", value)</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package confiq
+
+import (
+        "errors"
+        "fmt"
+        "maps"
+)
+
+const noPrefix = ""
+
+// Collection of loader errors.
+var (
+        ErrCannotOpenConfig = errors.New("cannot open config")
+        ErrCannotLoadConfig = errors.New("cannot load config")
+)
+
+var (
+        errValueCannotBeNil           = errors.New("value cannot be nil")
+        errCannotApplyValueOfThisType = errors.New("cannot apply value of this type")
+        errCannotApplyMapValue        = errors.New("cannot apply map value")
+        errCannotApplySliceValue      = errors.New("cannot apply slice value")
+)
+
+type loader struct {
+        prefix string
+}
+
+func (c *ConfigSet) Load(valueContainer IValueContainer, options ...loadOption) error <span class="cov8" title="1">{
+        if errs := valueContainer.Errors(); len(errs) &gt; 0 </span><span class="cov8" title="1">{
+                return fmt.Errorf("%w: %w", ErrCannotLoadConfig, errors.Join(errs...))
+        }</span>
+
+        <span class="cov8" title="1">return c.applyValues(valueContainer.Get(), options...)</span>
+}
+
+// LoadRawValue loads a raw value into the config set.
+// The value must be a map[string]any or a slice of any.
+func (c *ConfigSet) LoadRawValue(newValues []any, options ...loadOption) error <span class="cov8" title="1">{
+        if newValues == nil </span><span class="cov8" title="1">{
+                return errValueCannotBeNil
+        }</span>
+
+        <span class="cov8" title="1">return c.applyValues(newValues, options...)</span>
+}
+
+func newLoader() *loader <span class="cov8" title="1">{
+        return &amp;loader{
+                prefix: noPrefix,
+        }
+}</span>
+
+func (c *ConfigSet) applyValues(newValues []any, options ...loadOption) error <span class="cov8" title="1">{
+        loader := newLoader()
+
+        for _, option := range options </span><span class="cov8" title="1">{
+                option(loader)
+        }</span>
+
+        <span class="cov8" title="1">for _, newValue := range newValues </span><span class="cov8" title="1">{
+                switch v := newValue.(type) </span>{
+                case map[string]any:<span class="cov8" title="1">
+                        if err := c.applyMap(v, loader.prefix); err != nil </span><span class="cov8" title="1">{
+                                return err
+                        }</span>
+                case []any:<span class="cov8" title="1">
+                        if err := c.applySlice(v, loader.prefix); err != nil </span><span class="cov8" title="1">{
+                                return err
+                        }</span>
+                default:<span class="cov8" title="1">
+                        return fmt.Errorf("%w: %T", errCannotApplyValueOfThisType, newValue)</span>
+                }
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (c *ConfigSet) applyMap(newValue map[string]any, prefix string) error <span class="cov8" title="1">{
+        if prefix == "" </span><span class="cov8" title="1">{
+                return c.applyMapWithoutPrefix(newValue)
+        }</span>
+
+        <span class="cov8" title="1">return c.applyMapWithPrefix(newValue, prefix)</span>
+}
+
+func (c *ConfigSet) applySlice(newValue []any, prefix string) error <span class="cov8" title="1">{
+        if prefix == "" </span><span class="cov8" title="1">{
+                return c.applySliceWithoutPrefix(newValue)
+        }</span>
+
+        <span class="cov8" title="1">return c.applySliceWithPrefix(newValue, prefix)</span>
+}
+
+func (c *ConfigSet) applyMapWithoutPrefix(newValue map[string]any) error <span class="cov8" title="1">{
+        if *c.value == nil </span><span class="cov8" title="1">{
+                *c.value = newValue
+
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">valueMap, ok := (*c.value).(map[string]any)
+        if !ok </span><span class="cov8" title="1">{
+                return errCannotApplyMapValue
+        }</span>
+
+        <span class="cov8" title="1">maps.Copy(valueMap, newValue)
+
+        return nil</span>
+}
+
+func (c *ConfigSet) applyMapWithPrefix(newValue map[string]any, prefix string) error <span class="cov8" title="1">{
+        if *c.value == nil </span><span class="cov8" title="1">{
+                *c.value = map[string]any{}
+        }</span>
+
+        <span class="cov8" title="1">valueMap, ok := (*c.value).(map[string]any)
+        if !ok </span><span class="cov8" title="1">{
+                return errCannotApplyMapValue
+        }</span>
+
+        <span class="cov8" title="1">valueMapAtPath, ok := valueMap[prefix]
+        if !ok </span><span class="cov8" title="1">{
+                valueMap[prefix] = newValue
+
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">valueMapAtPathMap, ok := valueMapAtPath.(map[string]any)
+        if !ok </span><span class="cov8" title="1">{
+                return errCannotApplyMapValue
+        }</span>
+
+        <span class="cov8" title="1">maps.Copy(valueMapAtPathMap, newValue)
+
+        return nil</span>
+}
+
+func (c *ConfigSet) applySliceWithoutPrefix(newValue []any) error <span class="cov8" title="1">{
+        if *c.value == nil </span><span class="cov8" title="1">{
+                *c.value = newValue
+
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">valueSlice, ok := (*c.value).([]any)
+        if !ok </span><span class="cov8" title="1">{
+                return errCannotApplySliceValue
+        }</span>
+
+        <span class="cov8" title="1">valueSlice = append(valueSlice, newValue...)
+
+        *c.value = valueSlice
+
+        return nil</span>
+}
+
+func (c *ConfigSet) applySliceWithPrefix(newValue []any, prefix string) error <span class="cov8" title="1">{
+        if *c.value == nil </span><span class="cov8" title="1">{
+                *c.value = map[string]any{}
+        }</span>
+
+        <span class="cov8" title="1">valueMap, ok := (*c.value).(map[string]any)
+        if !ok </span><span class="cov8" title="1">{
+                return errCannotApplySliceValue
+        }</span>
+
+        <span class="cov8" title="1">valueMapAtPath, ok := valueMap[prefix]
+        if !ok </span><span class="cov8" title="1">{
+                valueMap[prefix] = newValue
+
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">valueMapAtPathSlice, ok := valueMapAtPath.([]any)
+        if !ok </span><span class="cov8" title="1">{
+                return errCannotApplySliceValue
+        }</span>
+
+        <span class="cov8" title="1">valueMapAtPathSlice = append(valueMapAtPathSlice, newValue...)
+
+        valueMap[prefix] = valueMapAtPathSlice
+
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">// Package confiqenv allows confiq values to be loaded from Env format.
+package confiqenv
+
+import (
+        "bytes"
+        "errors"
+        "fmt"
+        "io"
+        "os"
+        "path/filepath"
+        "strings"
+
+        "github.com/hashicorp/go-envparse"
+)
+
+const (
+        envSplitChar     = "="
+        envSplitElements = 2
+)
+
+var (
+        ErrCannotGetBytesFromReader = errors.New("cannot get bytes from reader")
+        ErrCannotOpenEnvFile        = errors.New("cannot open Env file")
+        ErrCannotReadEnvData        = errors.New("cannot read Env data")
+)
+
+// Container is a struct that holds the loaded values.
+type Container struct {
+        values []any
+        errors []error
+}
+
+// Get returns the loaded Env values.
+func (c *Container) Get() []any <span class="cov8" title="1">{
+        return c.values
+}</span>
+
+// Errors returns the errors that occurred during the loading process.
+func (c *Container) Errors() []error <span class="cov8" title="1">{
+        return c.errors
+}</span>
+
+// Load creates an empty container, into which the Env values can be loaded.
+func Load() *Container <span class="cov8" title="1">{
+        container := new(Container)
+
+        return container
+}</span>
+
+// FromEnvironment loads config data from the environment variables.
+func (c *Container) FromEnvironment() *Container <span class="cov8" title="1">{
+        var (
+                envSlice = os.Environ()
+                envMap   = make(map[string]any)
+        )
+
+        for _, envElement := range envSlice </span><span class="cov8" title="1">{
+                envKeyValue := strings.SplitN(envElement, envSplitChar, envSplitElements)
+
+                envMap[envKeyValue[0]] = envKeyValue[1]
+        }</span>
+
+        <span class="cov8" title="1">c.values = append(c.values, envMap)
+
+        return c</span>
+}
+
+// FromFile loads a Env file from the given path.
+func (c *Container) FromFile(path string) *Container <span class="cov8" title="1">{
+        inputBytes, err := os.ReadFile(filepath.Clean(path))
+        if err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotOpenEnvFile, err))
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">return c.FromBytes(inputBytes)</span>
+}
+
+// FromString loads a Env file from the given string.
+func (c *Container) FromString(input string) *Container <span class="cov8" title="1">{
+        return c.FromBytes([]byte(input))
+}</span>
+
+// FromBytes loads a Env file from the given bytes.
+func (c *Container) FromBytes(input []byte) *Container <span class="cov8" title="1">{
+        return c.FromReader(bytes.NewReader(input))
+}</span>
+
+// FromReader loads a Env file from a reader stream.
+func (c *Container) FromReader(reader io.Reader) *Container <span class="cov8" title="1">{
+        if reader == nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, ErrCannotReadEnvData)
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">parsedEnvMap, err := envparse.Parse(reader)
+        if err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotReadEnvData, err))
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">c.values = append(c.values, envMapAsAny(parsedEnvMap))
+
+        return c</span>
+}
+
+func envMapAsAny(envMap map[string]string) map[string]any <span class="cov8" title="1">{
+        anyMap := make(map[string]any)
+
+        for key, value := range envMap </span><span class="cov8" title="1">{
+                anyMap[key] = value
+        }</span>
+
+        <span class="cov8" title="1">return anyMap</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">// Package confiqjson allows confiq values to be loaded from JSON format.
+package confiqjson
+
+import (
+        "bytes"
+        "encoding/json"
+        "errors"
+        "fmt"
+        "io"
+        "os"
+        "path/filepath"
+)
+
+var (
+        ErrCannotOpenJSONFile  = errors.New("cannot open JSON file")
+        ErrCannotReadJSONData  = errors.New("cannot read JSON data")
+        ErrCannotReadJSONBytes = errors.New("cannot read JSON bytes")
+)
+
+// Container is a struct that holds the loaded values.
+type Container struct {
+        values []any
+        errors []error
+}
+
+// Get returns the loaded JSON values.
+func (c *Container) Get() []any <span class="cov8" title="1">{
+        return c.values
+}</span>
+
+// Errors returns the errors that occurred during the loading process.
+func (c *Container) Errors() []error <span class="cov8" title="1">{
+        return c.errors
+}</span>
+
+// Load creates an empty container, into which the JSON values can be loaded.
+func Load() *Container <span class="cov8" title="1">{
+        container := new(Container)
+
+        return container
+}</span>
+
+// FromFile loads a JSON file from the given path.
+func (c *Container) FromFile(path string) *Container <span class="cov8" title="1">{
+        bytes, err := os.ReadFile(filepath.Clean(path))
+        if err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotOpenJSONFile, err))
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">c.readFromBytes(bytes)
+
+        return c</span>
+}
+
+// FromString loads a JSON file from the given string.
+func (c *Container) FromString(input string) *Container <span class="cov8" title="1">{
+        c.readFromBytes([]byte(input))
+
+        return c
+}</span>
+
+// FromReader loads a JSON file from a reader stream.
+func (c *Container) FromReader(reader io.Reader) *Container <span class="cov8" title="1">{
+        if reader == nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, ErrCannotReadJSONData)
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">buffer := new(bytes.Buffer)
+
+        if _, err := buffer.ReadFrom(reader); err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotReadJSONData, err))
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">c.readFromBytes(buffer.Bytes())
+
+        return c</span>
+}
+
+// FromBytes loads a JSON file from the given bytes.
+func (c *Container) FromBytes(input []byte) *Container <span class="cov8" title="1">{
+        c.readFromBytes(input)
+
+        return c
+}</span>
+
+func (c *Container) readFromBytes(input []byte) <span class="cov8" title="1">{
+        var value any
+
+        if err := json.Unmarshal(input, &amp;value); err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotReadJSONBytes, err))
+
+                return
+        }</span>
+
+        <span class="cov8" title="1">c.values = append(c.values, value)</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">// Package confiqtoml allows confiq values to be loaded from TOML format.
+package confiqtoml
+
+import (
+        "bytes"
+        "errors"
+        "fmt"
+        "io"
+        "os"
+        "path/filepath"
+
+        "github.com/pelletier/go-toml"
+)
+
+var (
+        ErrCannotOpenTOMLFile  = errors.New("cannot open TOML file")
+        ErrCannotReadTOMLData  = errors.New("cannot read TOML data")
+        ErrCannotReadTOMLBytes = errors.New("cannot read TOML bytes")
+)
+
+// Container is a struct that holds the loaded values.
+type Container struct {
+        values []any
+        errors []error
+}
+
+// Get returns the loaded TOML values.
+func (c *Container) Get() []any <span class="cov8" title="1">{
+        return c.values
+}</span>
+
+// Errors returns the errors that occurred during the loading process.
+func (c *Container) Errors() []error <span class="cov8" title="1">{
+        return c.errors
+}</span>
+
+// Load creates an empty container, into which the TOML values can be loaded.
+func Load() *Container <span class="cov8" title="1">{
+        container := new(Container)
+
+        return container
+}</span>
+
+// FromFile loads a TOML file from the given path.
+func (c *Container) FromFile(path string) *Container <span class="cov8" title="1">{
+        bytes, err := os.ReadFile(filepath.Clean(path))
+        if err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotOpenTOMLFile, err))
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">c.readFromBytes(bytes)
+
+        return c</span>
+}
+
+// FromString loads a TOML file from the given string.
+func (c *Container) FromString(input string) *Container <span class="cov8" title="1">{
+        c.readFromBytes([]byte(input))
+
+        return c
+}</span>
+
+// FromReader loads a TOML file from a reader stream.
+func (c *Container) FromReader(reader io.Reader) *Container <span class="cov8" title="1">{
+        if reader == nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, ErrCannotReadTOMLData)
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">buffer := new(bytes.Buffer)
+
+        if _, err := buffer.ReadFrom(reader); err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotReadTOMLData, err))
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">c.readFromBytes(buffer.Bytes())
+
+        return c</span>
+}
+
+// FromBytes loads a TOML file from the given bytes.
+func (c *Container) FromBytes(input []byte) *Container <span class="cov8" title="1">{
+        c.readFromBytes(input)
+
+        return c
+}</span>
+
+func (c *Container) readFromBytes(input []byte) <span class="cov8" title="1">{
+        var value any
+
+        if err := toml.Unmarshal(input, &amp;value); err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotReadTOMLBytes, err))
+
+                return
+        }</span>
+
+        <span class="cov8" title="1">c.values = append(c.values, value)</span>
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">// Package confiqyaml allows confiq values to be loaded from YAML format.
+package confiqyaml
+
+import (
+        "bytes"
+        "errors"
+        "fmt"
+        "io"
+        "os"
+        "path/filepath"
+
+        "github.com/goccy/go-yaml"
+)
+
+var (
+        ErrCannotOpenYAMLFile  = errors.New("cannot open YAML file")
+        ErrCannotReadYAMLData  = errors.New("cannot read YAML data")
+        ErrCannotReadYAMLBytes = errors.New("cannot read YAML bytes")
+)
+
+// Container is a struct that holds the loaded values.
+type Container struct {
+        values []any
+        errors []error
+}
+
+// Get returns the loaded YAML values.
+func (c *Container) Get() []any <span class="cov8" title="1">{
+        return c.values
+}</span>
+
+// Errors returns the errors that occurred during the loading process.
+func (c *Container) Errors() []error <span class="cov8" title="1">{
+        return c.errors
+}</span>
+
+// Load creates an empty container, into which the YAML values can be loaded.
+func Load() *Container <span class="cov8" title="1">{
+        container := new(Container)
+
+        return container
+}</span>
+
+// FromFile loads a YAML file from the given path.
+func (c *Container) FromFile(path string) *Container <span class="cov8" title="1">{
+        bytes, err := os.ReadFile(filepath.Clean(path))
+        if err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotOpenYAMLFile, err))
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">c.readFromBytes(bytes)
+
+        return c</span>
+}
+
+// FromString loads a YAML file from the given string.
+func (c *Container) FromString(input string) *Container <span class="cov8" title="1">{
+        c.readFromBytes([]byte(input))
+
+        return c
+}</span>
+
+// FromReader loads a YAML file from a reader stream.
+func (c *Container) FromReader(reader io.Reader) *Container <span class="cov8" title="1">{
+        if reader == nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, ErrCannotReadYAMLData)
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">buffer := new(bytes.Buffer)
+
+        if _, err := buffer.ReadFrom(reader); err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotReadYAMLData, err))
+
+                return c
+        }</span>
+
+        <span class="cov8" title="1">c.readFromBytes(buffer.Bytes())
+
+        return c</span>
+}
+
+// FromBytes loads a YAML file from the given bytes.
+func (c *Container) FromBytes(input []byte) *Container <span class="cov8" title="1">{
+        c.readFromBytes(input)
+
+        return c
+}</span>
+
+func (c *Container) readFromBytes(input []byte) <span class="cov8" title="1">{
+        var value any
+
+        if err := yaml.Unmarshal(input, &amp;value); err != nil </span><span class="cov8" title="1">{
+                c.errors = append(c.errors, fmt.Errorf("%w: %w", ErrCannotReadYAMLBytes, err))
+
+                return
+        }</span>
+
+        <span class="cov8" title="1">c.values = append(c.values, value)</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package confiq
+
+// ConfigSetOptions is exposed so that functions which wrap the New function can make adding the WithTag option easier.
+type ConfigSetOptions []loadOption
+
+type configSetOption func(*ConfigSet)
+
+// WithTag sets the struct tag to be used by the decoder for reading configuration values of struct fields.
+func WithTag(tag string) configSetOption <span class="cov8" title="1">{
+        return func(s *ConfigSet) </span><span class="cov8" title="1">{
+                s.decoder.tag = tag
+        }</span>
+}
+
+// LoadOptions is exposed so that functions which wrap the Load function can make adding the WithPrefix option easier.
+type LoadOptions []loadOption
+
+type loadOption func(*loader)
+
+// WithPrefix sets the prefix to be used when loading configuration values into the ConfigSet.
+func WithPrefix(prefix string) loadOption <span class="cov8" title="1">{
+        return func(l *loader) </span><span class="cov8" title="1">{
+                l.prefix = prefix
+        }</span>
+}
+
+// DecodeOptions is exposed so that functions which wrap the Decode function can make adding the AsStrict and FromPrefix options easier.
+type DecodeOptions []decodeOption
+
+type decodeOption func(*decodeSettings)
+
+// AsStrict sets the decoder to decode the configuration values as if all fields are set to strict.
+func AsStrict() decodeOption <span class="cov8" title="1">{
+        return func(d *decodeSettings) </span><span class="cov8" title="1">{
+                d.strict = true
+        }</span>
+}
+
+// FromPrefix sets the prefix to be used when decoding configuration values into the target struct.
+func FromPrefix(prefix string) decodeOption <span class="cov8" title="1">{
+        return func(d *decodeSettings) </span><span class="cov8" title="1">{
+                d.prefix = prefix
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package confiq
+
+import (
+        "errors"
+        "fmt"
+        "reflect"
+        "strconv"
+)
+
+var (
+        errCannotParseBool  = errors.New("cannot parse bool")
+        errCannotParseFloat = errors.New("cannot parse float")
+        errCannotParseInt   = errors.New("cannot parse int")
+        errCannotParseUint  = errors.New("cannot parse uint")
+)
+
+func decodeString(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        targetValue.SetString(castToString(sourceValue))
+
+        return nil
+}</span>
+
+func decodeBool(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        if boolValue, ok := sourceValue.(bool); ok </span><span class="cov8" title="1">{
+                targetValue.SetBool(boolValue)
+
+                return nil
+        }</span> else<span class="cov8" title="1"> {
+                parsedBool, err := strconv.ParseBool(castToString(sourceValue))
+                if err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("%w: %w", errCannotParseBool, err)
+                }</span>
+
+                <span class="cov8" title="1">targetValue.SetBool(parsedBool)</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func decodeFloat(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        switch sV := sourceValue.(type) </span>{
+        case float32:<span class="cov8" title="1">
+                targetValue.SetFloat(float64(sV))</span>
+        case float64:<span class="cov8" title="1">
+                targetValue.SetFloat(sV)</span>
+        default:<span class="cov8" title="1">
+                parsedFloat, err := strconv.ParseFloat(castToString(sourceValue), targetValue.Type().Bits())
+                if err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("%w: %w", errCannotParseFloat, err)
+                }</span>
+
+                <span class="cov8" title="1">targetValue.SetFloat(parsedFloat)</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func decodeInt(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        switch sV := sourceValue.(type) </span>{
+        case int:<span class="cov8" title="1">
+                targetValue.SetInt(int64(sV))</span>
+        case int8:<span class="cov8" title="1">
+                targetValue.SetInt(int64(sV))</span>
+        case int16:<span class="cov8" title="1">
+                targetValue.SetInt(int64(sV))</span>
+        case int32:<span class="cov8" title="1">
+                targetValue.SetInt(int64(sV))</span>
+        case int64:<span class="cov8" title="1">
+                targetValue.SetInt(sV)</span>
+        default:<span class="cov8" title="1">
+                parsedInt, err := strconv.ParseInt(castToString(sourceValue), 0, targetValue.Type().Bits())
+                if err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("%w: %w", errCannotParseInt, err)
+                }</span>
+
+                <span class="cov8" title="1">targetValue.SetInt(parsedInt)</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func decodeUint(targetValue reflect.Value, sourceValue any) error <span class="cov8" title="1">{
+        switch sV := sourceValue.(type) </span>{
+        case uint:<span class="cov8" title="1">
+                targetValue.SetUint(uint64(sV))</span>
+        case uint8:<span class="cov8" title="1">
+                targetValue.SetUint(uint64(sV))</span>
+        case uint16:<span class="cov8" title="1">
+                targetValue.SetUint(uint64(sV))</span>
+        case uint32:<span class="cov8" title="1">
+                targetValue.SetUint(uint64(sV))</span>
+        case uint64:<span class="cov8" title="1">
+                targetValue.SetUint(sV)</span>
+        default:<span class="cov8" title="1">
+                parsedUint, err := strconv.ParseUint(castToString(sourceValue), 0, targetValue.Type().Bits())
+                if err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("%w: %w", errCannotParseUint, err)
+                }</span>
+
+                <span class="cov8" title="1">targetValue.SetUint(parsedUint)</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">package confiq
+
+import (
+        "strconv"
+        "strings"
+)
+
+const (
+        segmentDividerChar = "."
+        openBraceChar      = "["
+        closeBraceChar     = "]"
+)
+
+type segment interface {
+        String() string
+}
+
+type keySegment string
+
+func (kS keySegment) String() string <span class="cov8" title="1">{
+        return string(kS)
+}</span>
+
+func (kS keySegment) asString() string <span class="cov8" title="1">{
+        return string(kS)
+}</span>
+
+type indexSegment int
+
+func (iS indexSegment) String() string <span class="cov8" title="1">{
+        return openBraceChar + strconv.Itoa(int(iS)) + closeBraceChar
+}</span>
+
+func (iS indexSegment) asInt() int <span class="cov8" title="1">{
+        return int(iS)
+}</span>
+
+func getNextSegment(path string) (segment, string) <span class="cov8" title="1">{
+        var (
+                nextSegment, remainingPath string
+                segmentDividerIndex        = strings.Index(path, segmentDividerChar)
+        )
+
+        if segmentDividerIndex == -1 </span><span class="cov8" title="1">{
+                nextSegment = path
+                remainingPath = ""
+        }</span> else<span class="cov8" title="1"> {
+                nextSegment = path[:segmentDividerIndex]
+                remainingPath = path[segmentDividerIndex+1:]
+        }</span>
+
+        <span class="cov8" title="1">openBraceIndex := strings.Index(path, openBraceChar)
+        if openBraceIndex == -1 </span><span class="cov8" title="1">{
+                return keySegment(nextSegment), remainingPath
+        }</span>
+
+        <span class="cov8" title="1">closeBraceIndex := strings.Index(nextSegment, closeBraceChar)
+        if closeBraceIndex == -1 || closeBraceIndex &lt; openBraceIndex </span><span class="cov8" title="1">{
+                return keySegment(nextSegment), remainingPath
+        }</span>
+
+        <span class="cov8" title="1">if openBraceIndex != 0 </span><span class="cov8" title="1">{
+                return keySegment(nextSegment[:openBraceIndex]), nextSegment[openBraceIndex:closeBraceIndex+1] + segmentDividerChar + remainingPath
+        }</span>
+
+        <span class="cov8" title="1">index := nextSegment[openBraceIndex+1 : closeBraceIndex]
+
+        if indexInt, err := strconv.Atoi(index); err == nil </span><span class="cov8" title="1">{
+                return indexSegment(indexInt), remainingPath
+        }</span>
+
+        <span class="cov8" title="1">return keySegment(index), remainingPath</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
